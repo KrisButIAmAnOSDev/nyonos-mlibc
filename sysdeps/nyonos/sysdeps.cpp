@@ -239,6 +239,62 @@ int Sysdeps<ClockGet>::operator()(int clock, time_t *secs, long *nanos) {
 	return 0;
 }
 
+int Sysdeps<GetRusage>::operator()(int scope, struct rusage *usage) {
+	(void)scope;
+	if (!usage)
+		return EFAULT;
+	memset(usage, 0, sizeof(*usage));
+	return 0;
+}
+
+uid_t Sysdeps<GetEuid>::operator()() {
+	auto ret = syscall(SYS_GETEUID);
+	if (sc_error(ret))
+		return ret;
+	return static_cast<uid_t>(ret);
+}
+
+gid_t Sysdeps<GetEgid>::operator()() {
+	auto ret = syscall(SYS_GETEGID);
+	if (sc_error(ret))
+		return ret;
+	return static_cast<gid_t>(ret);
+}
+
+int Sysdeps<SetUid>::operator()(uid_t uid) {
+	return sc_error(syscall(SYS_SETUID, static_cast<__sc_word_t>(uid)));
+}
+
+int Sysdeps<SetEuid>::operator()(uid_t uid) {
+	return sc_error(syscall(SYS_SETEUID, static_cast<__sc_word_t>(uid)));
+}
+
+int Sysdeps<SetGid>::operator()(gid_t gid) {
+	return sc_error(syscall(SYS_SETGID, static_cast<__sc_word_t>(gid)));
+}
+
+int Sysdeps<SetEgid>::operator()(gid_t gid) {
+	return sc_error(syscall(SYS_SETEGID, static_cast<__sc_word_t>(gid)));
+}
+
+int Sysdeps<SetResuid>::operator()(uid_t ruid, uid_t euid, uid_t suid) {
+	return sc_error(syscall(SYS_SETRESUID, reinterpret_cast<__sc_word_t>(&ruid),
+			reinterpret_cast<__sc_word_t>(&euid), reinterpret_cast<__sc_word_t>(&suid)));
+}
+
+int Sysdeps<SetResgid>::operator()(gid_t rgid, gid_t egid, gid_t sgid) {
+	return sc_error(syscall(SYS_SETRESGID, reinterpret_cast<__sc_word_t>(&rgid),
+			reinterpret_cast<__sc_word_t>(&egid), reinterpret_cast<__sc_word_t>(&sgid)));
+}
+
+int Sysdeps<ClockGetres>::operator()(int clock, time_t *secs, long *nanos) {
+	if (clock != 0 && clock != 1)
+		return EINVAL;
+	if (secs) *secs = 0;
+	if (nanos) *nanos = 1;
+	return 0;
+}
+
 int Sysdeps<TcbSet>::operator()(void *pointer) {
 	syscall(SYS_SET_FS_BASE, reinterpret_cast<__sc_word_t>(pointer));
 	return 0;
@@ -578,6 +634,7 @@ pid_t Sysdeps<GetPid>::operator()() {
 	return static_cast<pid_t>(ret);
 }
 
+
 int Sysdeps<Dup>::operator()(int fd, int flags, int *newfd) {
 	auto ret = syscall(SYS_DUP, fd, flags, 0);
 	if (int e = sc_error(ret))
@@ -691,7 +748,8 @@ int Sysdeps<ReadEntries>::operator()(int handle, void *buffer, size_t max_size, 
 }
 
 int Sysdeps<Open>::operator()(const char *pathname, int flags, mode_t mode, int *fd) {
-	auto ret = syscall(SYS_OPEN, reinterpret_cast<__sc_word_t>(pathname), flags);
+	auto ret = syscall(SYS_OPEN3, reinterpret_cast<__sc_word_t>(pathname), flags,
+			static_cast<__sc_word_t>(mode));
 	if (int e = sc_error(ret))
 		return e;
 	*fd = static_cast<int>(ret);
@@ -737,6 +795,13 @@ int Sysdeps<VmProtect>::operator()(void *pointer, size_t size, int prot) {
 		return sc_error(ret);
 	return 0;
 }
+
+#if MLIBC_BUILDING_RTLD
+int Sysdeps<VmReadahead>::operator()(void *pointer, size_t size) {
+	(void)pointer; (void)size;
+	return 0;
+}
+#endif
 
 int Sysdeps<VmMap>::operator()(void *hint, size_t size, int prot, int flags, int fd,
 		off_t offset, void **window) {
@@ -867,7 +932,10 @@ int Sysdeps<GetCwd>::operator()(char *buf, size_t size) {
 
 int Sysdeps<Fork>::operator()(pid_t *child) {
 	auto ret = syscall(SYS_FORK, reinterpret_cast<__sc_word_t>(child));
-	return sc_error(ret);
+	if (int e = sc_error(ret))
+		return e;
+	*child = static_cast<pid_t>(ret);
+	return 0;
 }
 
 int Sysdeps<Waitpid>::operator()(pid_t pid, int *status, int flags, struct rusage *ru,
@@ -977,7 +1045,6 @@ uint64_t fallback_entropy(void) {
 	return state;
 }
 
-mode_t umask_value;
 
 }
 
@@ -1155,8 +1222,10 @@ int Sysdeps<Sysconf>::operator()(int num, long *ret) {
 }
 
 int Sysdeps<Umask>::operator()(mode_t mode, mode_t *old) {
-	if (old) *old = umask_value;
-	umask_value = mode;
+	auto ret = syscall(SYS_UMASK, static_cast<__sc_word_t>(mode));
+	if (int e = sc_error(ret))
+		return e;
+	if (old) *old = static_cast<mode_t>(ret);
 	return 0;
 }
 

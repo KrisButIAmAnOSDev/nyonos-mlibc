@@ -322,6 +322,8 @@ elif host_machine.system() == 'ethereal'
 	subdir('sysdeps/ethereal')
 # ANCHOR: demo-sysdeps
 elif host_machine.system() == 'nyonos'
+	internal_conf.set10('MLIBC_MAP_DSO_SEGMENTS', true)
+	internal_conf.set10('MLIBC_MAP_FILE_WINDOWS', true)
 	subdir('sysdeps/nyonos')
 elif host_machine.system() == 'demo'
 	subdir('sysdeps/demo')

@@ -82,6 +82,15 @@
 #define SYS_MSYNC 92
 #define SYS_MREMAP 93
 
+#define SYS_SETUID 94
+#define SYS_SETGID 95
+#define SYS_SETEUID 96
+#define SYS_SETEGID 97
+#define SYS_SETRESUID 98
+#define SYS_SETRESGID 99
+#define SYS_UMASK 100
+#define SYS_OPEN3 101
+
 #define ABI_WNOHANG 1
 #define ABI_AT_FDCWD -100
 

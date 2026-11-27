@@ -98,8 +98,8 @@ namespace {
 			errno = ENAMETOOLONG;
 			return nullptr;
 		}
-		memcpy(buf, "/dev/shm/", 9);
-		memcpy(buf + 9, name, p - name + 1);
+		memcpy(buf, "/SHM/", 5);
+		memcpy(buf + 5, name, p - name + 1);
 		return buf;
 	}
 } // namespace
